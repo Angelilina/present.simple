@@ -1,11 +1,10 @@
 "use strict";
 (function () {
-  /* ---------- Проверка данных ---------- */
   if (typeof RULES_DATA === "undefined" || typeof QUESTIONS_DATA === "undefined" ||
       typeof CHARACTER_MESSAGES === "undefined" || typeof BAD_WORDS === "undefined") {
     document.getElementById("screen-onboarding").classList.add("hidden");
     document.getElementById("screen-fatal").classList.remove("hidden");
-    var bt = document.getElementById("boot"); if (bt && bt.parentNode) bt.parentNode.removeChild(bt);
+    const bt = document.getElementById("boot"); if (bt && bt.parentNode) bt.parentNode.removeChild(bt);
     return;
   }
 
@@ -18,12 +17,10 @@
   const norm = s => String(s).toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim()
     .replace(/\b(don't|doesn't|isn't|aren't)\b/g, m => CONTR[m]).replace(/[.!?]+$/, "").trim();
   const h = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
-
-  /* Подсветка грамматических изменений: окончания, вспомогательные глаголы, стрелки */
   function hl(raw) {
     let t = esc(raw);
     t = t.replace(/-(ies|es|s)\b/g, '<b style="color:#B3262A">-$1</b>');
-    t = t.replace(/\b(don&#39;t|doesn&#39;t|isn&#39;t|aren&#39;t|Does|Do|does|do|am|is|are)\b/g, '<b style="color:#1A6FB5">$1</b>');
+    t = t.replace(/\b(don&#39;t|doesn&#39;t|isn&#39;t|aren&#39;t|Does|Do|does|do|am|is|are|not)\b/g, '<b style="color:#1A6FB5">$1</b>');
     t = t.replace(/→/g, '<b style="color:#8A5A36">→</b>');
     return t;
   }
@@ -32,15 +29,31 @@
   const RBY = Object.fromEntries(RULES_DATA.map(r => [r.id, r]));
   const TYPE_RANK = { fill: 0, choice: 1, order: 2, translate: 3, "find-error": 4 };
   const DIFF_RANK = { easy: 0, medium: 1, hard: 2, challenge: 3 };
-  const TYPE_LABEL = { fill: "✏️ Вставь форму", choice: "🔘 Выбери вариант", order: "🧱 Собери предложение", translate: "🌍 Переведи", "find-error": "🔍 Найди ошибку" };
-  const MAX_HP = 7, XP_PER = 10, XP_LEVEL = 100;
+  const TYPE_LABEL = { fill: "✏️ Вставь форму", choice: "🔘 Выбери вариант", order: "🧱 Собери предложение", translate: "🌍 Переведи", "find-error": "🔍 Найди и исправь ошибку" };
+  const MAX_HP = 7, XP_PER = 10, XP_LEVEL = 100, FIX_PER_HEART = 3;
 
+  /* ---------- Структура модулей: теория блоком → практика ---------- */
+  const R = {
+    when: "present-simple-when", markers: "present-simple-markers",
+    aff: "present-simple-affirmative", neg: "present-simple-negative", quest: "present-simple-questions",
+    end: "present-simple-endings", be: "present-simple-to-be"
+  };
+  const STAGES = {
+    full: [
+      { icon: "🟩", title: "Когда используем Present Simple и слова-маркеры", rules: [R.when, R.markers], count: 10 },
+      { icon: "🟦", title: "Утверждение, отрицание, вопрос и краткий ответ", rules: [R.aff, R.neg, R.quest], count: 10 },
+      { icon: "🟨", title: "Окончания -s/-es/-ies и глагол to be", rules: [R.end, R.be], count: 10 }
+    ],
+    "when-we-use": [{ icon: "🟩", title: "Когда используем Present Simple и слова-маркеры", rules: [R.when, R.markers], count: 15 }],
+    "sentence-forms": [{ icon: "🟦", title: "Утверждение, отрицание, вопрос и краткий ответ", rules: [R.aff, R.neg, R.quest], count: 15 }],
+    endings: [{ icon: "🟨", title: "Окончания -s/-es/-ies и глагол to be", rules: [R.end, R.be], count: 15 }]
+  };
   const MODULES = [
-    { id: "full", icon: "🟫", title: "Полное изучение", desc: "Все правила + финальный тест · ~40 мин", rules: RULES_DATA.map(r => r.id) },
-    { id: "when-we-use", icon: "🟩", title: "Когда используем + маркеры", desc: "Привычки, факты, слова-подсказки · ~7 мин", rules: ["present-simple-when", "present-simple-markers"] },
-    { id: "sentence-forms", icon: "🟦", title: "Утверждение, отрицание, вопрос", desc: "Три типа предложений · ~7 мин", rules: ["present-simple-affirmative", "present-simple-negative", "present-simple-questions"] },
-    { id: "endings", icon: "🟨", title: "-s/-es/-ies и глагол to be", desc: "Окончания и am/is/are · ~7 мин", rules: ["present-simple-endings", "present-simple-to-be"] },
-    { id: "test", icon: "💎", title: "Тест", desc: "10 вопросов · счёт и уровень освоения", rules: [] }
+    { id: "full", icon: "🟫", title: "Полное изучение", desc: "3 темы · 30 заданий + алмазы · ~40 мин" },
+    { id: "when-we-use", icon: "🟩", title: "Когда используем + маркеры", desc: "Теория и 15 заданий · ~7 мин" },
+    { id: "sentence-forms", icon: "🟦", title: "Утверждение, отрицание, вопрос", desc: "Теория и 15 заданий · ~7 мин" },
+    { id: "endings", icon: "🟨", title: "-s/-es/-ies и глагол to be", desc: "Теория и 15 заданий · ~7 мин" },
+    { id: "test", icon: "💎", title: "Тест", desc: "10 вопросов · счёт и уровень освоения" }
   ];
   const MOD_BY = Object.fromEntries(MODULES.map(m => [m.id, m]));
   const AVATARS = [{ id: "steve", name: "Стив" }, { id: "alex", name: "Алекс" }, { id: "creeper", name: "Крипер" }, { id: "enderman", name: "Эндермен" }];
@@ -59,19 +72,16 @@
   const AV = {
     steve: { w: 12, h: 16, pal: { h: "#4a2f1b", s: "#c98e63", e: "#ffffff", p: "#3b5dc9", t: "#2fa89a", a: "#c98e63", l: "#3b4da0", b: "#6e6e6e", m: "#7a4a2b" },
       map: ["..hhhhhhhh..","..hhhhhhhh..","..hssssssh..","..ssssssss..","..sepsseps..","..ssssssss..","..ssssssss..","..ssssssss..",".atttttttt..",".atttttttt..",".atttttttt..","..llllllll..","..llllllll..","..lll..lll..","..bbb..bbb..","..bbb..bbb.."],
-      arm: [[10,8],[10,9],[10,10]], armCh: "a",
-      idle: [[5,6],[6,6]], happy: [[4,5],[7,5],[5,6],[6,6]], sad: [[4,7],[7,7],[5,6],[6,6]], moodCh: "m" },
+      arm: [[10,8],[10,9],[10,10]], armCh: "a", idle: [[5,6],[6,6]], happy: [[4,5],[7,5],[5,6],[6,6]], sad: [[4,7],[7,7],[5,6],[6,6]], moodCh: "m" },
     alex: { w: 12, h: 16, pal: { h: "#c46a2b", s: "#e0b088", e: "#ffffff", p: "#3e8f37", t: "#3e8f37", a: "#e0b088", l: "#6b4a2b", b: "#6e6e6e", m: "#a06a4a" },
       map: ["..hhhhhhhh..","..hhhhhhhh..","..hssssssh..","..hssssssh..","..hepsseph..","..hssssssh..","..hssssssh..","..hssssssh..",".atttttttt..",".atttttttt..",".atttttttt..","..llllllll..","..llllllll..","..lll..lll..","..bbb..bbb..","..bbb..bbb.."],
-      arm: [[10,8],[10,9],[10,10]], armCh: "a",
-      idle: [[5,6],[6,6]], happy: [[4,5],[7,5],[5,6],[6,6]], sad: [[4,7],[7,7],[5,6],[6,6]], moodCh: "m" },
+      arm: [[10,8],[10,9],[10,10]], armCh: "a", idle: [[5,6],[6,6]], happy: [[4,5],[7,5],[5,6],[6,6]], sad: [[4,7],[7,7],[5,6],[6,6]], moodCh: "m" },
     creeper: { w: 12, h: 16, pal: { g: "#58b64a", d: "#3e8f37", k: "#101c10", r: "#e8a0b0" },
       map: ["..gggggggg..","..gdggggdg..","..gggggggg..","..gkkggkkg..","..gkkggkkg..","..gggkkggg..","..ggkkkkgg..","..ggkggkgg..","..gggggggg..","..gdggggdg..","..gggggggg..","..gggggggg..","..gdggggdg..","..gggggggg..","..ggg..ggg..","..ddd..ddd.."],
       arm: [], idle: [], happy: [[2,5],[9,5]], happyCh: "r", sad: [[3,5],[8,5]], sadCh: "k", moodCh: "k" },
     enderman: { w: 12, h: 18, pal: { k: "#17121f", u: "#d24bff", v: "#f0c0ff" },
       map: ["...kkkkkk...","...kkkkkk...","...kkkkkk...","...uukkuu...","...kkkkkk...","...kkkkkk...","...kkkkkk...","....kkkk....","..k.kkkk....","..k.kkkk....","..k.kkkk....","..k.kkkk....","....kkkk....","....k..k....","....k..k....","....k..k....","....k..k....","....k..k...."],
-      arm: [[9,8],[9,9],[9,10],[9,11]], armCh: "k",
-      idle: [], happy: [[3,3],[8,3]], happyCh: "v", sad: [[3,3],[8,3]], sadCh: "k", moodCh: "u" }
+      arm: [[9,8],[9,9],[9,10],[9,11]], armCh: "k", idle: [], happy: [[3,3],[8,3]], happyCh: "v", sad: [[3,3],[8,3]], sadCh: "k", moodCh: "u" }
   };
   function avatarSVG(id) {
     const a = AV[id] || AV.steve, s = 6;
@@ -90,10 +100,7 @@
   let storageOK = true;
   const fresh = () => ({ profile: null, hp: MAX_HP, xp: 0, diamonds: 0, progress: {}, errorBank: [], history: [], session: null });
   let S = fresh();
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (raw) { const p = JSON.parse(raw); if (p && typeof p === "object") S = Object.assign(fresh(), p); }
-  } catch (e) { S = fresh(); }
+  try { const raw = localStorage.getItem(LS_KEY); if (raw) { const p = JSON.parse(raw); if (p && typeof p === "object") S = Object.assign(fresh(), p); } } catch (e) { S = fresh(); }
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
     catch (e) { if (storageOK) { storageOK = false; const w = $("storage-warn"); if (w) w.classList.remove("hidden"); } }
@@ -101,13 +108,13 @@
   const sess = () => S.session;
   const unresolved = () => S.errorBank.filter(e => !e.resolved);
 
-  /* ---------- Экраны, панель, помощник ---------- */
+  /* ---------- Экраны / панель / помощник ---------- */
   const SCREENS = ["onboarding", "hub", "module", "test", "result", "bank", "errors", "profile", "fatal"];
   function showScreen(name) {
     SCREENS.forEach(s => { const el = $("screen-" + s); if (el) el.classList.toggle("hidden", s !== name); });
     const tb = $("topbar"); if (tb) tb.classList.toggle("hidden", name === "onboarding" || name === "fatal");
-    window.scrollTo(0, 0);
-    updateTopbar();
+    if (name !== "errors") { const m = $("fix-meter"); if (m) m.remove(); }
+    window.scrollTo(0, 0); updateTopbar();
   }
   function updateTopbar() {
     if (!S.profile) return;
@@ -115,33 +122,27 @@
     $("tb-avatar").innerHTML = avatarSVG(S.profile.avatarId);
     $("tb-diamonds").textContent = S.diamonds;
     $("tb-hearts").innerHTML = Array.from({ length: MAX_HP }, (_, i) => heartSVG(i < S.hp)).join("");
-    const lvl = Math.floor(S.xp / XP_LEVEL) + 1;
-    $("tb-level").textContent = "Ур. " + lvl;
+    $("tb-level").textContent = "Ур. " + (Math.floor(S.xp / XP_LEVEL) + 1);
     $("tb-xpfill").style.width = (S.xp % XP_LEVEL) + "%";
   }
   let bubbleTimer = null, moodTimer = null;
-  function bubble(text, ms = 4500) {
+  function bubble(text, ms = 4800) {
     const b = $("helper-bubble"); if (!b) return;
     b.textContent = text; b.classList.remove("hidden");
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => b.classList.add("hidden"), ms);
+    clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.add("hidden"), ms);
   }
   function setMood(m) {
-    const el = $("helper"), sp = $("helper-sprite");
-    if (!el || !sp) return;
+    const el = $("helper"), sp = $("helper-sprite"); if (!el || !sp) return;
     ["m-idle", "m-happy", "m-sad"].forEach(c => { el.classList.remove(c); sp.classList.remove(c); });
     el.classList.add("m-" + m); sp.classList.add("m-" + m);
-    clearTimeout(moodTimer);
-    if (m !== "idle") moodTimer = setTimeout(() => setMood("idle"), 2300);
+    clearTimeout(moodTimer); if (m !== "idle") moodTimer = setTimeout(() => setMood("idle"), 2300);
   }
   function renderHelper() { $("helper-sprite").innerHTML = avatarSVG(S.profile ? S.profile.avatarId : "steve"); }
   $("helper").addEventListener("click", () => {
-    const el = $("helper");
-    el.classList.add("waving"); setTimeout(() => el.classList.remove("waving"), 1300);
+    const el = $("helper"); el.classList.add("waving"); setTimeout(() => el.classList.remove("waving"), 1300);
     const scr = SCREENS.find(s => { const n = $("screen-" + s); return n && !n.classList.contains("hidden"); });
     if (scr === "module" && sess()) {
-      const st = sess().steps[sess().si];
-      const q = st && st.q ? QBY[st.q] : null;
+      const st = sess().steps[sess().si], q = st && st.q ? QBY[st.q] : null;
       bubble(q && RBY[q.ruleId] ? RBY[q.ruleId].helperLine : rnd(CHARACTER_MESSAGES.welcome));
     } else bubble(rnd(CHARACTER_MESSAGES.welcome));
   });
@@ -159,27 +160,25 @@
       if (i === 0) modalPrimary = btn;
       row.appendChild(btn);
     });
-    box.appendChild(row);
-    $("modal").classList.remove("hidden");
+    box.appendChild(row); $("modal").classList.remove("hidden");
     if (modalPrimary) modalPrimary.focus();
   }
   function closeModal() {
     $("modal").classList.add("hidden"); modalPrimary = null;
-    const q = afterClose; afterClose = [];
-    q.forEach(fn => fn());
+    const q = afterClose; afterClose = []; q.forEach(fn => fn());
   }
   document.addEventListener("keydown", e => {
     if (e.key === "Enter" && !$("modal").classList.contains("hidden") && modalPrimary) { e.preventDefault(); modalPrimary.click(); }
   });
 
-  /* ---------- Онбординг и фильтр имён ---------- */
+  /* ---------- Онбординг ---------- */
   const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9 _\-']+$/;
   function validateField(str, isName) {
     const v = str.trim();
     if (!v) return isName ? { ok: false, msg: "Введи своё имя!" } : { ok: true };
     if (!NAME_RE.test(v)) return { ok: false, msg: "Эндермены не понимают это слово, придумай другой ник! 😉" };
     const low = v.toLowerCase();
-    for (const root of BAD_WORDS.en.concat(BAD_WORDS.ru)) if (low.includes(root)) return { ok: false, msg: "Эндермены не понимают это слово, придумай другой ник! 😉" };
+    for (const root of BAD_WORDS.en.concat(BAD_WORDS.ru)) if (low.includes(root)) return { ok: false, msg: "Эндермены не понимаю это слово, придумай другой ник! 😉".replace("не понимаю", "не понимают") };
     return { ok: true };
   }
   let pickedAvatar = "steve";
@@ -226,7 +225,7 @@
     } else res.classList.add("hidden");
     renderLeaderboard();
     const n = unresolved().length;
-    $("bank-hint").textContent = n ? `Нерешённых ошибок: ${n}. Проработай их и верни сердечки!` : "Пока пусто — и это отлично!";
+    $("bank-hint").textContent = n ? `Нерешённых ошибок: ${n}. Каждые 3 исправленные ошибки возвращают +1 ❤️.` : "Пока пусто — и это отлично!";
   }
   function renderLeaderboard() {
     const lb = $("leaderboard");
@@ -239,18 +238,27 @@
   $("btn-bank").addEventListener("click", () => { showScreen("bank"); renderBank(); });
   $("tb-home").addEventListener("click", () => { showScreen("profile"); renderProfile(); });
 
-  /* ---------- Построение сессий ---------- */
+  /* ---------- Сессии ---------- */
   function diamondPool() { return shuffle(QUESTIONS_DATA.filter(q => q.isDiamond).map(q => q.id)); }
   function ruleQuestions(ruleId) {
     return QUESTIONS_DATA.filter(q => q.ruleId === ruleId && !q.isDiamond)
       .sort((a, b) => (TYPE_RANK[a.type] - TYPE_RANK[b.type]) || (DIFF_RANK[a.difficulty] - DIFF_RANK[b.difficulty]));
   }
+  function pickQuestions(ruleIds, count) {
+    const buckets = ruleIds.map(rid => ruleQuestions(rid));
+    const out = []; let i = 0, guard = 0;
+    while (out.length < count && buckets.some(b => b.length) && guard++ < 500) {
+      const b = buckets[i % buckets.length];
+      if (b.length) out.push(b.shift());
+      i++;
+    }
+    return out.sort((a, b) => (TYPE_RANK[a.type] - TYPE_RANK[b.type]) || (DIFF_RANK[a.difficulty] - DIFF_RANK[b.difficulty]));
+  }
   function buildModuleSteps(moduleId) {
     const steps = [], pool = diamondPool(); let n = 0;
-    MOD_BY[moduleId].rules.forEach(rid => {
-      if (!RBY[rid]) return;
-      steps.push({ r: rid });
-      ruleQuestions(rid).forEach(q => {
+    (STAGES[moduleId] || []).forEach((st, si) => {
+      steps.push({ stage: si, icon: st.icon, title: st.title, rules: st.rules.filter(r => RBY[r]), count: st.count, total: STAGES[moduleId].length });
+      pickQuestions(st.rules, st.count).forEach(q => {
         steps.push({ q: q.id }); n++;
         if (n % 7 === 0 && pool.length) steps.push({ q: pool.pop(), d: 1 });
       });
@@ -272,8 +280,7 @@
     const ids = shuffle(QUESTIONS_DATA.filter(q => !q.isDiamond).map(q => q.id)).slice(0, 10);
     const pool = diamondPool(), steps = [];
     ids.forEach((id, i) => { steps.push({ q: id }); if ((i + 1) % 7 === 0 && pool.length) steps.push({ q: pool.pop(), d: 1 }); });
-    S.session = newSession("test", "test", steps); save();
-    showScreen("test"); renderTest();
+    S.session = newSession("test", "test", steps); save(); showScreen("test"); renderTest();
   }
   function startFix(ids) {
     const list = (ids && ids.length ? ids : unresolved().map(e => e.questionId)).filter(id => QBY[id]);
@@ -288,8 +295,14 @@
     else { showScreen("module"); renderModule(); }
   }
 
-  /* ---------- Карточка правила ---------- */
-  function ruleCard(r) {
+  /* ---------- Теория ---------- */
+  function stageCard(st) {
+    return h("div", "card stage-head",
+      `<div class="k">${st.total > 1 ? `БЛОК ${st.stage + 1} ИЗ ${st.total}` : "ТЕОРИЯ И ПРАКТИКА"}</div>
+       <h2 class="font-pixel">${st.icon} ${esc(st.title)}</h2>
+       <p class="muted">Сначала читаем правила ниже, затем ${st.count} заданий по этой теме.</p>`);
+  }
+  function ruleCard(r, withButton) {
     let html = `<h3 class="font-pixel">${esc(r.title)}</h3><p class="rule-sub">${esc(r.subtitle)}</p>`;
     r.explanation.forEach(p => html += `<p>${hl(p)}</p>`);
     if (r.uses) r.uses.forEach(u => html += `<div class="ex"><b>${esc(u.name)}</b> — ${esc(u.description)}<div class="en">${hl(u.example)}</div><div class="ru">${esc(u.translation)}</div></div>`);
@@ -309,19 +322,24 @@
     (r.commonMistakes || []).forEach(m => html += `<div class="mist">❌ <span class="w">${esc(m.wrong)}</span> → ✅ <span class="r">${hl(m.right)}</span><br><span class="muted">${esc(m.why)}</span></div>`);
     html += `<div class="helper-line">${esc(r.helperLine)}</div>`;
     const card = h("div", "card rule-card", html);
-    const go = h("button", "btn btn-grass", "Понятно, к практике ▼");
-    go.type = "button";
-    go.style.marginTop = "12px";
-    go.addEventListener("click", () => {
-      const all = $("longread").querySelectorAll(".q-card");
-      const target = all[all.length - 1];
-      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    card.appendChild(go);
+    if (withButton) {
+      const go = h("button", "btn btn-grass", "Понятно, к практике ▼");
+      go.type = "button"; go.style.marginTop = "12px";
+      go.addEventListener("click", () => {
+        const all = $("longread").querySelectorAll(".q-card");
+        const target = all[all.length - 1];
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      card.appendChild(go);
+    }
     return card;
   }
+  function renderTheory(container, st) {
+    container.appendChild(stageCard(st));
+    st.rules.forEach((rid, i) => container.appendChild(ruleCard(RBY[rid], i === st.rules.length - 1)));
+  }
 
-  /* ---------- Карточка вопроса ---------- */
+  /* ---------- Вопросы ---------- */
   function buildQuestionCard(q, onCheck) {
     const card = h("div", "card q-card" + (q.isDiamond ? " diamond" : ""));
     let html = `<span class="q-type">${TYPE_LABEL[q.type]}</span>`;
@@ -335,6 +353,7 @@
       card.appendChild(inp);
       inp.addEventListener("keydown", e => { if (e.key === "Enter") checkBtn.click(); });
       get = () => inp.value.trim() ? { value: inp.value.trim(), display: inp.value.trim() } : null;
+
     } else if (q.type === "choice") {
       const wrap = h("div", "opts"); let sel = null;
       shuffle(q.options).forEach(o => {
@@ -344,9 +363,9 @@
       });
       card.appendChild(wrap);
       get = () => sel ? { value: sel, display: sel } : null;
+
     } else if (q.type === "order" || q.type === "translate") {
-      const row = h("div", "answer-row");
-      const bank = h("div", "bank");
+      const row = h("div", "answer-row"), bank = h("div", "bank");
       const correctJoin = q.tiles.join(" ");
       let order = shuffle(q.tiles);
       for (let i = 0; i < 6 && order.join(" ") === correctJoin; i++) order = shuffle(q.tiles);
@@ -366,30 +385,43 @@
           bank.appendChild(b);
         });
       }
-      paint();
-      card.appendChild(row); card.appendChild(bank);
+      paint(); card.appendChild(row); card.appendChild(bank);
       get = () => placed.length ? { value: placed.map(p => p.t).join(" "), display: placed.map(p => p.t).join(" ") } : null;
+
     } else if (q.type === "find-error") {
+      const tokens = q.errorSentence.split(" ");
       const sent = h("div", "sentence");
-      const marked = new Set();
-      q.errorSentence.split(" ").forEach(w => {
+      const marked = new Map();
+      const fixWrap = h("div", "fix-fields");
+      function paintFix() {
+        fixWrap.innerHTML = "";
+        if (!marked.size) { fixWrap.innerHTML = `<p class="muted">Отмеченных слов пока нет — тапни по слову с ошибкой выше.</p>`; return; }
+        Array.from(marked.keys()).sort((a, b) => a - b).forEach(i => {
+          const row = h("label", "fix-row", `<span class="fix-old">${esc(tokens[i])}</span><span class="fix-arrow">→</span>`);
+          const inp = h("input", "q-input"); inp.placeholder = "правильное слово (пусто = убрать)";
+          inp.value = marked.get(i); inp.autocomplete = "off";
+          inp.addEventListener("input", () => marked.set(i, inp.value));
+          inp.addEventListener("keydown", e => { if (e.key === "Enter") checkBtn.click(); });
+          row.appendChild(inp); fixWrap.appendChild(row);
+        });
+      }
+      tokens.forEach((w, i) => {
         const b = h("button", "chip-word", esc(w)); b.type = "button";
         b.addEventListener("click", () => {
-          const k = w.toLowerCase();
-          if (marked.has(k)) { marked.delete(k); b.classList.remove("marked"); }
-          else { marked.add(k); b.classList.add("marked"); }
+          if (marked.has(i)) { marked.delete(i); b.classList.remove("marked"); }
+          else { marked.set(i, ""); b.classList.add("marked"); }
+          paintFix();
         });
         sent.appendChild(b);
       });
       card.appendChild(sent);
-      card.appendChild(h("p", "q-hint", "1) Отметь слово (или слова) с ошибкой. 2) Исправь предложение в поле ниже."));
-      const inp = h("input", "q-input"); inp.value = q.errorSentence; inp.autocomplete = "off";
-      card.appendChild(inp);
-      inp.addEventListener("keydown", e => { if (e.key === "Enter") checkBtn.click(); });
+      card.appendChild(h("p", "q-hint", "1) Тапни по слову с ошибкой. 2) Впиши правильное слово. Если слово лишнее — оставь поле пустым."));
+      card.appendChild(fixWrap); paintFix();
       get = () => {
-        if (!marked.size) { bubble("Сначала отметь слово с ошибкой! 🔍"); return null; }
-        if (!inp.value.trim()) { bubble("Впиши исправленное предложение!"); return null; }
-        return { value: { marked: Array.from(marked), text: inp.value.trim() }, display: "отмечено: " + Array.from(marked).join(", ") + "; исправление: " + inp.value.trim() };
+        if (!marked.size) { bubble("Сначала тапни по слову с ошибкой! 🔍"); return null; }
+        const words = Array.from(marked.keys()).map(i => tokens[i].toLowerCase());
+        const rebuilt = tokens.map((w, i) => marked.has(i) ? marked.get(i).trim() : w).filter(x => x !== "").join(" ");
+        return { value: { words, rebuilt }, display: `исправлено: ${rebuilt}` };
       };
     }
 
@@ -418,13 +450,13 @@
     if (q.type === "order" || q.type === "translate") return norm(val) === norm(q.correctAnswer);
     if (q.type === "find-error") {
       const want = (q.errorWords || []).map(w => w.toLowerCase()).sort().join("|");
-      const got = val.marked.slice().sort().join("|");
-      return want === got && norm(val.text) === norm(q.correctAnswer);
+      const got = val.words.slice().sort().join("|");
+      return want === got && norm(val.rebuilt) === norm(q.correctAnswer);
     }
     return false;
   }
 
-  /* ---------- Логика ответа ---------- */
+  /* ---------- Ответы ---------- */
   function upsertBank(q, ua) {
     const it = S.errorBank.find(e => e.questionId === q.id);
     if (it) { it.userAnswer = ua; it.addedAt = Date.now(); it.resolved = false; it.attempts = (it.attempts || 1) + 1; }
@@ -446,16 +478,20 @@
         const it = S.errorBank.find(e => e.questionId === q.id);
         if (it) it.resolved = true;
         s.fixed++;
-        if (s.fixed % 3 === 0 && S.hp < MAX_HP) {
-          S.hp++; s.heartsGained++;
-          afterClose.push(() => bubble(rnd(CHARACTER_MESSAGES.hpRestored)));
+        if (s.fixed % FIX_PER_HEART === 0) {
+          if (S.hp < MAX_HP) {
+            S.hp++; s.heartsGained++;
+            rewardHtml += `<p class="modal-reward txt-red">+1 ❤️ за ${FIX_PER_HEART} исправленные ошибки!</p>`;
+            afterClose.push(() => bubble(rnd(CHARACTER_MESSAGES.hpRestored)));
+          } else {
+            rewardHtml += `<p class="modal-reward">Сердечки уже полные — закрепляем ошибки 💎</p>`;
+          }
         }
       }
       if (s.streak > 0 && s.streak % 3 === 0) afterClose.push(() => bubble(rnd(CHARACTER_MESSAGES.streak)));
       setMood("happy");
     } else {
-      s.streak = 0;
-      upsertBank(q, ua);
+      s.streak = 0; upsertBank(q, ua);
       if (!s.errIds.includes(q.id)) s.errIds.push(q.id);
       phrase = s.kind === "errors" ? rnd(CHARACTER_MESSAGES.repeatMistake) : rnd(CHARACTER_MESSAGES.incorrect);
       if (s.kind !== "errors") {
@@ -467,7 +503,7 @@
       }
       setMood("sad");
     }
-    save(); updateTopbar();
+    save(); updateTopbar(); updateFixMeter();
     showModal({
       tone: ok ? "good" : "bad",
       title: ok ? (q.isDiamond ? "💎 Алмаз добыт!" : "Верно!") : "Почти!",
@@ -478,14 +514,12 @@
     });
   }
   function showRestModal() {
-    const hasErr = unresolved().length > 0;
     const btns = [];
-    if (hasErr) btns.push({ label: "В банк ошибок 💪", cls: "btn-grass", onClick: () => { showScreen("bank"); renderBank(); } });
+    if (unresolved().length) btns.push({ label: "В банк ошибок 💪", cls: "btn-grass", onClick: () => { showScreen("bank"); renderBank(); } });
     btns.push({ label: "Продолжить ▶", cls: "", onClick: () => bubble("Сердечки можно вернуть в работе над ошибками!") });
     showModal({
-      tone: "rest",
-      titleHtml: `<h3 class="rest-title font-pixel">ПЕРЕДЫШКА!</h3>`,
-      html: `<p>Сердечки закончились, но это не конец приключения. Пройди работу над ошибками — и здоровье вернётся. Потерять HP навсегда невозможно!</p>`,
+      tone: "rest", titleHtml: `<h3 class="rest-title font-pixel">ПЕРЕДЫШКА!</h3>`,
+      html: `<p>Сердечки закончились, но это не конец приключения. Пройди работу над ошибками — каждые 3 исправленные ошибки возвращают +1 ❤️. Потерять HP навсегда невозможно!</p>`,
       buttons: btns
     });
   }
@@ -493,10 +527,9 @@
     const s = sess(); if (!s) return;
     s.si++;
     if (s.kind === "module" || s.kind === "full") {
-      while (s.si < s.steps.length && s.steps[s.si].r) { $("longread").appendChild(ruleCard(RBY[s.steps[s.si].r])); s.si++; }
+      while (s.si < s.steps.length && !s.steps[s.si].q) { renderTheory($("longread"), s.steps[s.si]); s.si++; }
       if (s.si >= s.steps.length) { save(); finishModule(); return; }
-      appendActive($("longread"), s.steps[s.si].q, true);
-      updateModuleProgress();
+      appendActive($("longread"), s.steps[s.si].q, true); updateModuleProgress();
     } else if (s.kind === "test") {
       if (s.si >= s.steps.length) { save(); finishTest(); return; }
       renderTest();
@@ -513,7 +546,7 @@
     if (q.isDiamond) bubble(rnd(CHARACTER_MESSAGES.diamondVein));
     if (sess() && sess().kind === "errors") bubble(rnd(CHARACTER_MESSAGES.repeatMistake));
     if (scroll) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    const inp = card.querySelector(".q-input"); if (inp && window.innerWidth > 700) inp.focus();
+    const inp = card.querySelector(".q-input"); if (inp && window.innerWidth > 900) inp.focus();
   }
   function appendCompact(container, qid) {
     const s = sess(), a = s.answers.find(x => x.id === qid), q = QBY[qid];
@@ -522,7 +555,7 @@
       `<span class="mark">${a.ok ? "✔" : "✘"}</span><span>${esc(q.prompt)}${a.ok ? "" : `<br><span class="muted">Правильно: <b>${esc(q.correctAnswer)}</b></span>`}</span>`));
   }
 
-  /* ---------- Экраны модуля / теста / работы над ошибками ---------- */
+  /* ---------- Экраны ---------- */
   function updateModuleProgress() {
     const s = sess(); if (!s) return;
     $("module-progress").textContent = `Вопрос ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
@@ -533,37 +566,36 @@
     const lr = $("longread"); lr.innerHTML = "";
     for (let i = 0; i < s.si; i++) {
       const st = s.steps[i];
-      if (st.r) lr.appendChild(ruleCard(RBY[st.r]));
-      else appendCompact(lr, st.q);
+      if (st.q) appendCompact(lr, st.q); else renderTheory(lr, st);
     }
-    /* Ключевое: проходим ведущие карточки правил, пока не дойдём до вопроса */
-    while (s.si < s.steps.length && s.steps[s.si].r) {
-      lr.appendChild(ruleCard(RBY[s.steps[s.si].r]));
-      s.si++;
-    }
-    if (s.si < s.steps.length && s.steps[s.si].q) {
-      appendActive(lr, s.steps[s.si].q, true);
-      updateModuleProgress();
-      save();
-    } else {
-      finishModule();
-    }
+    while (s.si < s.steps.length && !s.steps[s.si].q) { renderTheory(lr, s.steps[s.si]); s.si++; }
+    if (s.si < s.steps.length && s.steps[s.si].q) { appendActive(lr, s.steps[s.si].q, true); updateModuleProgress(); save(); }
+    else finishModule();
   }
   function renderTest() {
     const s = sess(); if (!s) return enterHub();
     if (s.si >= s.steps.length) { finishTest(); return; }
     $("test-count").textContent = `Вопрос ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
     $("test-barfill").style.width = Math.round(s.answers.length / s.queue.length * 100) + "%";
-    const c = $("test-card"); c.innerHTML = "";
-    appendActive(c, s.steps[s.si].q, false);
+    const c = $("test-card"); c.innerHTML = ""; appendActive(c, s.steps[s.si].q, false);
+  }
+  function updateFixMeter() {
+    const s = sess(); if (!s || s.kind !== "errors") return;
+    let m = $("fix-meter");
+    if (!m) { m = h("div", "card fix-meter"); m.id = "fix-meter"; const c = $("fix-card"); c.parentNode.insertBefore(m, c); }
+    const rest = s.fixed % FIX_PER_HEART, need = FIX_PER_HEART - rest;
+    const pips = Array.from({ length: FIX_PER_HEART }, (_, i) => `<span class="pip${i < rest ? " on" : ""}"></span>`).join("");
+    const txt = S.hp >= MAX_HP
+      ? `Сердечки уже полные (${S.hp}/${MAX_HP}) — просто закрепляем ошибки. Исправлено: ${s.fixed}.`
+      : `Исправлено: ${s.fixed} · До +1 ❤️ осталось: ${need} · Сердечки: ${S.hp}/${MAX_HP}`;
+    m.innerHTML = `<span class="pips">${pips}</span><span class="txt">${esc(txt)}</span>`;
   }
   function renderFix() {
     const s = sess(); if (!s) return enterHub();
     if (s.si >= s.steps.length) { finishFix(); return; }
     $("fix-count").textContent = `Ошибка ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
     $("fix-barfill").style.width = Math.round(s.answers.length / s.queue.length * 100) + "%";
-    const c = $("fix-card"); c.innerHTML = "";
-    appendActive(c, s.steps[s.si].q, false);
+    const c = $("fix-card"); c.innerHTML = ""; appendActive(c, s.steps[s.si].q, false); updateFixMeter();
   }
 
   /* ---------- Завершения ---------- */
@@ -575,20 +607,17 @@
     const errs = s.errIds.map(id => S.errorBank.find(e => e.questionId === id)).filter(e => e && !e.resolved);
     let html = `<p class="big font-pixel">Ты освоил тему на ${pct}%!</p>
       <div class="result-grid"><span class="stat">✔ ${s.correct}/${s.queue.length}<small>правильных</small></span><span class="stat">+${s.xp}<small>XP</small></span><span class="stat">💎 ${s.dia}<small>алмазов</small></span></div>`;
-    if (errs.length) {
-      html += `<h3 class="font-pixel h-small">Твои ошибки:</h3>` + errs.map(e =>
-        `<div class="err-item"><div class="q">${esc(e.questionText)}</div>➡️ <span class="a">${esc(e.correctAnswer)}</span></div>`).join("");
-    } else html += `<p>Ошибок нет — чистая алмазная жила! 💎</p>`;
-    const card = h("div", "card summary", html);
-    const row = h("div", "btn-row");
+    html += errs.length
+      ? `<h3 class="font-pixel h-small">Твои ошибки:</h3>` + errs.map(e => `<div class="err-item"><div class="q">${esc(e.questionText)}</div>➡️ <span class="a">${esc(e.correctAnswer)}</span></div>`).join("")
+      : `<p>Ошибок нет — чистая алмазная жила! 💎</p>`;
+    const card = h("div", "card summary", html), row = h("div", "btn-row");
     if (errs.length) { const b = h("button", "btn btn-grass", "Проработать ошибки 💪"); b.addEventListener("click", () => startFix(errs.map(e => e.questionId))); row.appendChild(b); }
     if (s.kind === "full") { const b = h("button", "btn btn-diamond", "К финальному тесту 💎"); b.addEventListener("click", startTest); row.appendChild(b); }
     else {
-      const order = ["when-we-use", "sentence-forms", "endings", "test"];
-      const next = order[order.indexOf(s.moduleId) + 1];
+      const order = ["when-we-use", "sentence-forms", "endings", "test"], next = order[order.indexOf(s.moduleId) + 1];
       if (next) { const b = h("button", "btn btn-diamond", next === "test" ? "К тесту 💎" : "Следующий модуль ▶"); b.addEventListener("click", () => next === "test" ? startTest() : startModule(next)); row.appendChild(b); }
     }
-    const again = h("button", "btn", "Пройти модуль заново 🔁"); again.addEventListener("click", () => startModule(s.moduleId)); row.appendChild(again);
+    const again = h("button", "btn", "Пройти заново 🔁"); again.addEventListener("click", () => startModule(s.moduleId)); row.appendChild(again);
     const home = h("button", "btn", "В меню"); home.addEventListener("click", enterHub); row.appendChild(home);
     card.appendChild(row); $("longread").appendChild(card);
     $("module-progress").textContent = "Готово!";
@@ -602,13 +631,11 @@
     S.history.unshift(rec); S.history = S.history.slice(0, 10);
     S.progress.test = { status: "done", bestScore: Math.max(pct, (S.progress.test || {}).bestScore || 0), masteryPct: pct, completedAt: Date.now() };
     if (S.progress.full && S.progress.full.status === "in_progress") S.progress.full = { status: "done", bestScore: pct, masteryPct: pct, completedAt: Date.now() };
-    S.session = null; save();
-    showScreen("result"); renderResult(rec);
+    S.session = null; save(); showScreen("result"); renderResult(rec);
   }
   function renderResult(rec) {
     const tier = rec.masteryPct >= 90 ? "💎 Алмазный уровень!" : rec.masteryPct >= 70 ? "🪙 Железный уровень!" : rec.masteryPct >= 50 ? "🪨 Каменный уровень" : "🪵 Деревянный уровень — попробуй ещё!";
-    const n = unresolved().length;
-    const body = $("result-body");
+    const n = unresolved().length, body = $("result-body");
     body.innerHTML = `<div class="card summary">
       <h2 class="font-pixel h-small">Результат теста ${rec.diamonds > 0 ? "⛏️" : ""}</h2>
       <p class="result-score font-pixel">${rec.score} / ${rec.total}</p>
@@ -620,18 +647,18 @@
     if (n) { const b = h("button", "btn btn-grass", `Работа над ошибками (${n}) 💪`); b.addEventListener("click", () => startFix()); row.appendChild(b); }
     const again = h("button", "btn btn-diamond", "Пройти ещё раз 🔁"); again.addEventListener("click", startTest); row.appendChild(again);
     const home = h("button", "btn", "В каталог"); home.addEventListener("click", enterHub); row.appendChild(home);
-    body.firstChild.appendChild(row);
-    setMood("happy");
+    body.firstChild.appendChild(row); setMood("happy");
   }
   function finishFix() {
     const s = sess(); if (!s) return enterHub();
     const left = unresolved().length;
     S.session = null; save(); updateTopbar();
+    const m = $("fix-meter"); if (m) m.remove();
     const c = $("fix-card"); c.innerHTML = "";
     const card = h("div", "card summary",
       `<p class="big font-pixel">Работа над ошибками завершена!</p>
        <div class="result-grid"><span class="stat">✔ ${s.fixed}<small>исправлено</small></span><span class="stat">+${s.heartsGained} ❤️<small>сердечек</small></span><span class="stat">${left}<small>осталось в банке</small></span></div>
-       <p class="muted">+1 сердечко за каждые 3 исправленные ошибки. Максимум — 7.</p>`);
+       <p class="muted">+1 сердечко за каждые ${FIX_PER_HEART} исправленные ошибки. Максимум — ${MAX_HP}.${s.heartsGained === 0 && s.fixed > 0 ? " Сердечки уже были полными или исправлено меньше трёх." : ""}</p>`);
     const row = h("div", "btn-row");
     if (left) { const b = h("button", "btn btn-grass", "Ещё раз 💪"); b.addEventListener("click", () => startFix()); row.appendChild(b); }
     const home = h("button", "btn", "В меню"); home.addEventListener("click", enterHub); row.appendChild(home);
@@ -652,6 +679,7 @@
     const list = S.errorBank.filter(e => !f || e.module === f).sort((a, b) => b.addedAt - a.addedAt);
     const open = list.filter(e => !e.resolved), done = list.filter(e => e.resolved);
     const wrap = $("bank-list"); wrap.innerHTML = "";
+    wrap.appendChild(h("div", "card", `<p class="muted">Каждые ${FIX_PER_HEART} правильно исправленные ошибки возвращают +1 ❤️ (максимум ${MAX_HP}). Сердечки сейчас: ${S.hp}/${MAX_HP}.</p>`));
     if (!list.length) wrap.appendChild(h("div", "card", `<p>Ошибок нет — ты крафт из алмазов! 💎 Пройди модуль или тест, и сюда попадут вопросы для повторения.</p>`));
     open.forEach(e => wrap.appendChild(h("div", "card err-item",
       `<div class="q">${esc(e.questionText)} <span class="chip">${BANK_MODS[e.module] || e.module}</span></div>
@@ -668,8 +696,7 @@
 
   /* ---------- Профиль ---------- */
   function renderProfile() {
-    const p = S.profile, lvl = Math.floor(S.xp / XP_LEVEL) + 1;
-    const body = $("profile-body");
+    const p = S.profile, lvl = Math.floor(S.xp / XP_LEVEL) + 1, body = $("profile-body");
     body.innerHTML = `<div class="card"><div class="prof-head"><span class="avatar m-idle">${avatarSVG(p.avatarId)}</span>
       <div><h3 class="font-pixel h-small">${esc(p.name)}</h3>${p.sign ? `<p class="muted">${esc(p.sign)}</p>` : ""}<p class="muted">С нами с ${new Date(p.createdAt).toLocaleDateString("ru-RU")}</p></div></div>
       <div class="result-grid"><span class="stat">${S.xp}<small>XP</small></span><span class="stat">${lvl}<small>уровень</small></span><span class="stat">${S.hp}/${MAX_HP}<small>❤️</small></span><span class="stat">${S.diamonds}<small>💎</small></span></div></div>
@@ -681,7 +708,7 @@
     reset.addEventListener("click", () => showModal({
       tone: "bad", title: "Сбросить всё?",
       html: "<p>Профиль, прогресс, алмазы и банк ошибок будут удалены. Это действие нельзя отменить.</p>",
-      buttons: [{ label: "Да, сбросить", cls: "btn-red", onClick: () => { try { localStorage.removeItem(LS_KEY); } catch (e) {} location.reload(); } }, { label: "Отмена", cls: "" }]
+      buttons: [{ label: "Да, сбросить", cls: "btn-red", onClick: () => { try { localStorage.removeItem(LS_KEY); } catch (e) { } location.reload(); } }, { label: "Отмена", cls: "" }]
     }));
     body.appendChild(reset);
   }
@@ -694,10 +721,7 @@
   $("btn-profile-back").addEventListener("click", enterHub);
 
   /* ---------- Старт ---------- */
-  if (!S.migrated1) {
-    Object.keys(S.progress).forEach(k => { const p = S.progress[k]; if (p && p.status === "done" && !p.bestScore) p.status = "in_progress"; });
-    S.migrated1 = true; save();
-  }
+  if (S.session && S.session.moduleId && STAGES[S.session.moduleId] && !S.session.steps.some(s => s.stage !== undefined)) S.session = null;
   renderHelper();
   if (S.profile) { enterHub(); if (sess()) bubble("С возвращением! Продолжим с места остановки?"); }
   else { showScreen("onboarding"); renderOnboarding(); }
