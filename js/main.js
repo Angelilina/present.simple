@@ -17,6 +17,7 @@
   const norm = s => String(s).toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim()
     .replace(/\b(don't|doesn't|isn't|aren't)\b/g, m => CONTR[m]).replace(/[.!?]+$/, "").trim();
   const h = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+  const toTop = () => { try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); } };
   function hl(raw) {
     let t = esc(raw);
     t = t.replace(/-(ies|es|s)\b/g, '<b style="color:#B3262A">-$1</b>');
@@ -32,7 +33,7 @@
   const TYPE_LABEL = { fill: "✏️ Вставь форму", choice: "🔘 Выбери вариант", order: "🧱 Собери предложение", translate: "🌍 Переведи", "find-error": "🔍 Найди и исправь ошибку" };
   const MAX_HP = 7, XP_PER = 10, XP_LEVEL = 100, FIX_PER_HEART = 3;
 
-  /* ---------- Структура модулей: теория блоком → практика ---------- */
+  /* ---------- Структура модулей ---------- */
   const R = {
     when: "present-simple-when", markers: "present-simple-markers",
     aff: "present-simple-affirmative", neg: "present-simple-negative", quest: "present-simple-questions",
@@ -161,7 +162,7 @@
       row.appendChild(btn);
     });
     box.appendChild(row); $("modal").classList.remove("hidden");
-    if (modalPrimary) modalPrimary.focus();
+    if (modalPrimary) { try { modalPrimary.focus({ preventScroll: true }); } catch (e) { modalPrimary.focus(); } }
   }
   function closeModal() {
     $("modal").classList.add("hidden"); modalPrimary = null;
@@ -173,12 +174,13 @@
 
   /* ---------- Онбординг ---------- */
   const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9 _\-']+$/;
+  const BAD_MSG = "Эндермены не понимают это слово, придумай другой ник! 😉";
   function validateField(str, isName) {
     const v = str.trim();
     if (!v) return isName ? { ok: false, msg: "Введи своё имя!" } : { ok: true };
-    if (!NAME_RE.test(v)) return { ok: false, msg: "Эндермены не понимают это слово, придумай другой ник! 😉" };
+    if (!NAME_RE.test(v)) return { ok: false, msg: BAD_MSG };
     const low = v.toLowerCase();
-    for (const root of BAD_WORDS.en.concat(BAD_WORDS.ru)) if (low.includes(root)) return { ok: false, msg: "Эндермены не понимаю это слово, придумай другой ник! 😉".replace("не понимаю", "не понимают") };
+    for (const root of BAD_WORDS.en.concat(BAD_WORDS.ru)) if (low.includes(root)) return { ok: false, msg: BAD_MSG };
     return { ok: true };
   }
   let pickedAvatar = "steve";
@@ -274,7 +276,7 @@
     if (!steps.some(s => s.q)) { bubble("Для этого модуля пока нет заданий. Загляни в другие блоки!"); return; }
     S.session = newSession(id === "full" ? "full" : "module", id, steps);
     S.progress[id] = Object.assign({}, S.progress[id], { status: "in_progress" });
-    save(); showScreen("module"); renderModule();
+    save(); showScreen("module"); renderModule(true);
   }
   function startTest() {
     const ids = shuffle(QUESTIONS_DATA.filter(q => !q.isDiamond).map(q => q.id)).slice(0, 10);
@@ -292,15 +294,17 @@
     const s = sess(); if (!s) return enterHub();
     if (s.kind === "test") { showScreen("test"); renderTest(); }
     else if (s.kind === "errors") { showScreen("errors"); renderFix(); }
-    else { showScreen("module"); renderModule(); }
+    else { showScreen("module"); renderModule(false); }
   }
 
   /* ---------- Теория ---------- */
   function stageCard(st) {
-    return h("div", "card stage-head",
+    const c = h("div", "card stage-head",
       `<div class="k">${st.total > 1 ? `БЛОК ${st.stage + 1} ИЗ ${st.total}` : "ТЕОРИЯ И ПРАКТИКА"}</div>
        <h2 class="font-pixel">${st.icon} ${esc(st.title)}</h2>
        <p class="muted">Сначала читаем правила ниже, затем ${st.count} заданий по этой теме.</p>`);
+    c.style.scrollMarginTop = "88px";
+    return c;
   }
   function ruleCard(r, withButton) {
     let html = `<h3 class="font-pixel">${esc(r.title)}</h3><p class="rule-sub">${esc(r.subtitle)}</p>`;
@@ -349,7 +353,8 @@
     let get;
 
     if (q.type === "fill" || (q.type === "translate" && !q.tiles)) {
-      const inp = h("input", "q-input"); inp.placeholder = "Впиши ответ…"; inp.autocomplete = "off";
+      const inp = h("input", "q-input"); inp.placeholder = "Впиши ответ по-английски…"; inp.autocomplete = "off";
+      inp.setAttribute("lang", "en"); inp.setAttribute("spellcheck", "false");
       card.appendChild(inp);
       inp.addEventListener("keydown", e => { if (e.key === "Enter") checkBtn.click(); });
       get = () => inp.value.trim() ? { value: inp.value.trim(), display: inp.value.trim() } : null;
@@ -399,7 +404,7 @@
         Array.from(marked.keys()).sort((a, b) => a - b).forEach(i => {
           const row = h("label", "fix-row", `<span class="fix-old">${esc(tokens[i])}</span><span class="fix-arrow">→</span>`);
           const inp = h("input", "q-input"); inp.placeholder = "правильное слово (пусто = убрать)";
-          inp.value = marked.get(i); inp.autocomplete = "off";
+          inp.value = marked.get(i); inp.autocomplete = "off"; inp.setAttribute("lang", "en");
           inp.addEventListener("input", () => marked.set(i, inp.value));
           inp.addEventListener("keydown", e => { if (e.key === "Enter") checkBtn.click(); });
           row.appendChild(inp); fixWrap.appendChild(row);
@@ -483,9 +488,7 @@
             S.hp++; s.heartsGained++;
             rewardHtml += `<p class="modal-reward txt-red">+1 ❤️ за ${FIX_PER_HEART} исправленные ошибки!</p>`;
             afterClose.push(() => bubble(rnd(CHARACTER_MESSAGES.hpRestored)));
-          } else {
-            rewardHtml += `<p class="modal-reward">Сердечки уже полные — закрепляем ошибки 💎</p>`;
-          }
+          } else rewardHtml += `<p class="modal-reward">Сердечки уже полные — закрепляем ошибки 💎</p>`;
         }
       }
       if (s.streak > 0 && s.streak % 3 === 0) afterClose.push(() => bubble(rnd(CHARACTER_MESSAGES.streak)));
@@ -527,9 +530,13 @@
     const s = sess(); if (!s) return;
     s.si++;
     if (s.kind === "module" || s.kind === "full") {
-      while (s.si < s.steps.length && !s.steps[s.si].q) { renderTheory($("longread"), s.steps[s.si]); s.si++; }
+      const lr = $("longread"), before = lr.children.length;
+      while (s.si < s.steps.length && !s.steps[s.si].q) { renderTheory(lr, s.steps[s.si]); s.si++; }
       if (s.si >= s.steps.length) { save(); finishModule(); return; }
-      appendActive($("longread"), s.steps[s.si].q, true); updateModuleProgress();
+      appendActive(lr, s.steps[s.si].q, { scroll: false, focus: true });
+      updateModuleProgress();
+      const firstNew = lr.children[before];
+      if (firstNew) setTimeout(() => firstNew.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     } else if (s.kind === "test") {
       if (s.si >= s.steps.length) { save(); finishTest(); return; }
       renderTest();
@@ -539,14 +546,18 @@
     }
     save();
   }
-  function appendActive(container, qid, scroll) {
+  function appendActive(container, qid, opts) {
+    opts = opts || {};
     const q = QBY[qid]; if (!q) return;
     const card = buildQuestionCard(q, onCheck);
     container.appendChild(card);
     if (q.isDiamond) bubble(rnd(CHARACTER_MESSAGES.diamondVein));
     if (sess() && sess().kind === "errors") bubble(rnd(CHARACTER_MESSAGES.repeatMistake));
-    if (scroll) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    const inp = card.querySelector(".q-input"); if (inp && window.innerWidth > 900) inp.focus();
+    if (opts.scroll) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    const inp = card.querySelector(".q-input");
+    if (inp && opts.focus && window.innerWidth > 900) {
+      try { inp.focus({ preventScroll: true }); } catch (e) { /* без автофокуса */ }
+    }
   }
   function appendCompact(container, qid) {
     const s = sess(), a = s.answers.find(x => x.id === qid), q = QBY[qid];
@@ -560,7 +571,7 @@
     const s = sess(); if (!s) return;
     $("module-progress").textContent = `Вопрос ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
   }
-  function renderModule() {
+  function renderModule(atTop) {
     const s = sess(); if (!s) return enterHub();
     $("module-title").textContent = MOD_BY[s.moduleId].icon + " " + MOD_BY[s.moduleId].title;
     const lr = $("longread"); lr.innerHTML = "";
@@ -569,15 +580,24 @@
       if (st.q) appendCompact(lr, st.q); else renderTheory(lr, st);
     }
     while (s.si < s.steps.length && !s.steps[s.si].q) { renderTheory(lr, s.steps[s.si]); s.si++; }
-    if (s.si < s.steps.length && s.steps[s.si].q) { appendActive(lr, s.steps[s.si].q, true); updateModuleProgress(); save(); }
-    else finishModule();
+    if (s.si < s.steps.length && s.steps[s.si].q) {
+      appendActive(lr, s.steps[s.si].q, { scroll: false, focus: !atTop });
+      updateModuleProgress(); save();
+      if (atTop) { window.scrollTo(0, 0); setTimeout(() => window.scrollTo(0, 0), 0); }
+      else {
+        const cards = lr.querySelectorAll(".q-card"), last = cards[cards.length - 1];
+        if (last) setTimeout(() => last.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+      }
+    } else finishModule();
   }
   function renderTest() {
     const s = sess(); if (!s) return enterHub();
     if (s.si >= s.steps.length) { finishTest(); return; }
     $("test-count").textContent = `Вопрос ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
     $("test-barfill").style.width = Math.round(s.answers.length / s.queue.length * 100) + "%";
-    const c = $("test-card"); c.innerHTML = ""; appendActive(c, s.steps[s.si].q, false);
+    const c = $("test-card"); c.innerHTML = "";
+    appendActive(c, s.steps[s.si].q, { scroll: false, focus: true });
+    toTop();
   }
   function updateFixMeter() {
     const s = sess(); if (!s || s.kind !== "errors") return;
@@ -595,7 +615,9 @@
     if (s.si >= s.steps.length) { finishFix(); return; }
     $("fix-count").textContent = `Ошибка ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
     $("fix-barfill").style.width = Math.round(s.answers.length / s.queue.length * 100) + "%";
-    const c = $("fix-card"); c.innerHTML = ""; appendActive(c, s.steps[s.si].q, false); updateFixMeter();
+    const c = $("fix-card"); c.innerHTML = "";
+    appendActive(c, s.steps[s.si].q, { scroll: false, focus: true });
+    updateFixMeter(); toTop();
   }
 
   /* ---------- Завершения ---------- */
@@ -621,7 +643,7 @@
     const home = h("button", "btn", "В меню"); home.addEventListener("click", enterHub); row.appendChild(home);
     card.appendChild(row); $("longread").appendChild(card);
     $("module-progress").textContent = "Готово!";
-    setTimeout(() => card.scrollIntoView({ behavior: "smooth" }), 60);
+    setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     setMood("happy"); bubble(pct >= 70 ? "Отличная работа, мастер блоков!" : "Хороший старт! Ошибки — это просто опыт.");
   }
   function finishTest() {
@@ -663,7 +685,7 @@
     if (left) { const b = h("button", "btn btn-grass", "Ещё раз 💪"); b.addEventListener("click", () => startFix()); row.appendChild(b); }
     const home = h("button", "btn", "В меню"); home.addEventListener("click", enterHub); row.appendChild(home);
     card.appendChild(row); c.appendChild(card);
-    $("fix-barfill").style.width = "100%";
+    $("fix-barfill").style.width = "100%"; toTop();
     setMood("happy"); bubble(s.heartsGained ? rnd(CHARACTER_MESSAGES.hpRestored) : "Ошибки превращаются в опыт!");
   }
 
