@@ -5,6 +5,7 @@
       typeof CHARACTER_MESSAGES === "undefined" || typeof BAD_WORDS === "undefined") {
     document.getElementById("screen-onboarding").classList.add("hidden");
     document.getElementById("screen-fatal").classList.remove("hidden");
+    var bt = document.getElementById("boot"); if (bt && bt.parentNode) bt.parentNode.removeChild(bt);
     return;
   }
 
@@ -17,6 +18,15 @@
   const norm = s => String(s).toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim()
     .replace(/\b(don't|doesn't|isn't|aren't)\b/g, m => CONTR[m]).replace(/[.!?]+$/, "").trim();
   const h = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+
+  /* Подсветка грамматических изменений: окончания, вспомогательные глаголы, стрелки */
+  function hl(raw) {
+    let t = esc(raw);
+    t = t.replace(/-(ies|es|s)\b/g, '<b style="color:#B3262A">-$1</b>');
+    t = t.replace(/\b(don&#39;t|doesn&#39;t|isn&#39;t|aren&#39;t|Does|Do|does|do|am|is|are)\b/g, '<b style="color:#1A6FB5">$1</b>');
+    t = t.replace(/→/g, '<b style="color:#8A5A36">→</b>');
+    return t;
+  }
 
   const QBY = Object.fromEntries(QUESTIONS_DATA.map(q => [q.id, q]));
   const RBY = Object.fromEntries(RULES_DATA.map(r => [r.id, r]));
@@ -35,7 +45,7 @@
   const MOD_BY = Object.fromEntries(MODULES.map(m => [m.id, m]));
   const AVATARS = [{ id: "steve", name: "Стив" }, { id: "alex", name: "Алекс" }, { id: "creeper", name: "Крипер" }, { id: "enderman", name: "Эндермен" }];
 
-  /* ---------- Пиксель-графика (SVG, всё локально) ---------- */
+  /* ---------- Пиксель-графика ---------- */
   function rects(map, pal, s) {
     let out = "";
     map.forEach((row, r) => { for (let c = 0; c < row.length; c++) { const ch = row[c]; if (ch !== "." && pal[ch]) out += `<rect x="${c * s}" y="${r * s}" width="${s}" height="${s}" fill="${pal[ch]}"/>`; } });
@@ -86,7 +96,7 @@
   } catch (e) { S = fresh(); }
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
-    catch (e) { if (storageOK) { storageOK = false; $("storage-warn").classList.remove("hidden"); } }
+    catch (e) { if (storageOK) { storageOK = false; const w = $("storage-warn"); if (w) w.classList.remove("hidden"); } }
   }
   const sess = () => S.session;
   const unresolved = () => S.errorBank.filter(e => !e.resolved);
@@ -94,8 +104,8 @@
   /* ---------- Экраны, панель, помощник ---------- */
   const SCREENS = ["onboarding", "hub", "module", "test", "result", "bank", "errors", "profile", "fatal"];
   function showScreen(name) {
-    SCREENS.forEach(s => $("screen-" + s).classList.toggle("hidden", s !== name));
-    $("topbar").classList.toggle("hidden", name === "onboarding" || name === "fatal");
+    SCREENS.forEach(s => { const el = $("screen-" + s); if (el) el.classList.toggle("hidden", s !== name); });
+    const tb = $("topbar"); if (tb) tb.classList.toggle("hidden", name === "onboarding" || name === "fatal");
     window.scrollTo(0, 0);
     updateTopbar();
   }
@@ -111,13 +121,14 @@
   }
   let bubbleTimer = null, moodTimer = null;
   function bubble(text, ms = 4500) {
-    const b = $("helper-bubble");
+    const b = $("helper-bubble"); if (!b) return;
     b.textContent = text; b.classList.remove("hidden");
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => b.classList.add("hidden"), ms);
   }
   function setMood(m) {
     const el = $("helper"), sp = $("helper-sprite");
+    if (!el || !sp) return;
     ["m-idle", "m-happy", "m-sad"].forEach(c => { el.classList.remove(c); sp.classList.remove(c); });
     el.classList.add("m-" + m); sp.classList.add("m-" + m);
     clearTimeout(moodTimer);
@@ -127,7 +138,7 @@
   $("helper").addEventListener("click", () => {
     const el = $("helper");
     el.classList.add("waving"); setTimeout(() => el.classList.remove("waving"), 1300);
-    const scr = SCREENS.find(s => !$("screen-" + s).classList.contains("hidden"));
+    const scr = SCREENS.find(s => { const n = $("screen-" + s); return n && !n.classList.contains("hidden"); });
     if (scr === "module" && sess()) {
       const st = sess().steps[sess().si];
       const q = st && st.q ? QBY[st.q] : null;
@@ -162,7 +173,7 @@
   });
 
   /* ---------- Онбординг и фильтр имён ---------- */
-  const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9 _\-']+$/; // "_" разрешён: критерий приёмки В.5 (Шалун_2014, Minecraft_Pro)
+  const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9 _\-']+$/;
   function validateField(str, isName) {
     const v = str.trim();
     if (!v) return isName ? { ok: false, msg: "Введи своё имя!" } : { ok: true };
@@ -196,9 +207,7 @@
   });
 
   /* ---------- Хаб ---------- */
-  function enterHub() {
-    showScreen("hub"); renderHub(); bubble(rnd(CHARACTER_MESSAGES.welcome));
-  }
+  function enterHub() { showScreen("hub"); renderHub(); bubble(rnd(CHARACTER_MESSAGES.welcome)); }
   function renderHub() {
     const cat = $("catalog"); cat.innerHTML = "";
     MODULES.forEach(m => {
@@ -239,21 +248,24 @@
   function buildModuleSteps(moduleId) {
     const steps = [], pool = diamondPool(); let n = 0;
     MOD_BY[moduleId].rules.forEach(rid => {
+      if (!RBY[rid]) return;
       steps.push({ r: rid });
       ruleQuestions(rid).forEach(q => {
         steps.push({ q: q.id }); n++;
         if (n % 7 === 0 && pool.length) steps.push({ q: pool.pop(), d: 1 });
       });
     });
-    if (n < 7 && pool.length) steps.push({ q: pool.pop(), d: 1 });
+    if (n > 0 && n < 7 && pool.length) steps.push({ q: pool.pop(), d: 1 });
     return steps;
   }
   function newSession(kind, moduleId, steps) {
     return { kind, moduleId, steps, queue: steps.filter(s => s.q).map(s => s.q), si: 0, correct: 0, xp: 0, dia: 0, streak: 0, fixed: 0, heartsGained: 0, errIds: [], answers: [], startedAt: Date.now() };
   }
   function startModule(id) {
-    S.session = newSession(id === "full" ? "full" : "module", id, buildModuleSteps(id));
-    S.progress[id] = Object.assign({ status: "in_progress" }, S.progress[id], { status: "in_progress" });
+    const steps = buildModuleSteps(id);
+    if (!steps.some(s => s.q)) { bubble("Для этого модуля пока нет заданий. Загляни в другие блоки!"); return; }
+    S.session = newSession(id === "full" ? "full" : "module", id, steps);
+    S.progress[id] = Object.assign({}, S.progress[id], { status: "in_progress" });
     save(); showScreen("module"); renderModule();
   }
   function startTest() {
@@ -279,24 +291,34 @@
   /* ---------- Карточка правила ---------- */
   function ruleCard(r) {
     let html = `<h3 class="font-pixel">${esc(r.title)}</h3><p class="rule-sub">${esc(r.subtitle)}</p>`;
-    r.explanation.forEach(p => html += `<p>${esc(p)}</p>`);
-    if (r.uses) r.uses.forEach(u => html += `<div class="ex"><b>${esc(u.name)}</b> — ${esc(u.description)}<div class="en">${esc(u.example)}</div><div class="ru">${esc(u.translation)}</div></div>`);
-    if (r.formula) html += `<div class="formula">${r.formula.map(f => `<div class="frow"><span class="fl">${esc(f.label)}</span><span>${esc(f.pattern)}<br><b>${esc(f.example)}</b> <span class="muted">${esc(f.translation)}</span></span></div>`).join("")}</div>`;
-    if (r.patterns) r.patterns.forEach(p => html += `<div class="ex"><b>${esc(p.rule)}</b><div class="en">${p.examples.map(esc).join(" · ")}</div></div>`);
+    r.explanation.forEach(p => html += `<p>${hl(p)}</p>`);
+    if (r.uses) r.uses.forEach(u => html += `<div class="ex"><b>${esc(u.name)}</b> — ${esc(u.description)}<div class="en">${hl(u.example)}</div><div class="ru">${esc(u.translation)}</div></div>`);
+    if (r.formula) html += `<div class="formula">${r.formula.map(f => `<div class="frow"><span class="fl">${esc(f.label)}</span><span>${hl(f.pattern)}<br><b>${hl(f.example)}</b> <span class="muted">${esc(f.translation)}</span></span></div>`).join("")}</div>`;
+    if (r.patterns) r.patterns.forEach(p => html += `<div class="ex"><b>${esc(p.rule)}</b><div class="en">${p.examples.map(hl).join(" · ")}</div></div>`);
     if (r.markers) {
       if (typeof r.markers[0] === "string") html += `<div class="chips">${r.markers.map(m => `<span class="chip">${esc(m)}</span>`).join("")}</div>`;
-      else r.markers.forEach(m => html += `<div class="ex"><b>${esc(m.word)}</b> — ${esc(m.translation)}<div class="en">${esc(m.example)}</div><div class="ru">${esc(m.exampleTranslation)}</div></div>`);
+      else r.markers.forEach(m => html += `<div class="ex"><b>${esc(m.word)}</b> — ${esc(m.translation)}<div class="en">${hl(m.example)}</div><div class="ru">${esc(m.exampleTranslation)}</div></div>`);
     }
-    if (r.markerExamples) r.markerExamples.forEach(m => html += `<div class="ex"><b>${esc(m.word)}</b> — ${esc(m.translation)}<div class="en">${esc(m.example)}</div><div class="ru">${esc(m.exampleTranslation)}</div></div>`);
-    (r.highlight || []).forEach(x => html += `<div class="hl">⭐ ${esc(x)}</div>`);
+    if (r.markerExamples) r.markerExamples.forEach(m => html += `<div class="ex"><b>${esc(m.word)}</b> — ${esc(m.translation)}<div class="en">${hl(m.example)}</div><div class="ru">${esc(m.exampleTranslation)}</div></div>`);
+    (r.highlight || []).forEach(x => html += `<div class="hl">⭐ ${hl(x)}</div>`);
     if (r.yStory) {
       html += `<div class="ex"><b>📖 ${esc(r.yStory.title)}</b>`;
-      r.yStory.story.forEach(p => html += `<p>${esc(p)}</p>`);
-      html += `<div class="hl">${esc(r.yStory.memoryRule)}</div><p class="muted">${esc(r.yStory.accuracyNote)}</p></div>`;
+      r.yStory.story.forEach(p => html += `<p>${hl(p)}</p>`);
+      html += `<div class="hl">${hl(r.yStory.memoryRule)}</div><p class="muted">${esc(r.yStory.accuracyNote)}</p></div>`;
     }
-    (r.commonMistakes || []).forEach(m => html += `<div class="mist">❌ <span class="w">${esc(m.wrong)}</span> → ✅ <span class="r">${esc(m.right)}</span><br><span class="muted">${esc(m.why)}</span></div>`);
+    (r.commonMistakes || []).forEach(m => html += `<div class="mist">❌ <span class="w">${esc(m.wrong)}</span> → ✅ <span class="r">${hl(m.right)}</span><br><span class="muted">${esc(m.why)}</span></div>`);
     html += `<div class="helper-line">${esc(r.helperLine)}</div>`;
-    return h("div", "card rule-card", html);
+    const card = h("div", "card rule-card", html);
+    const go = h("button", "btn btn-grass", "Понятно, к практике ▼");
+    go.type = "button";
+    go.style.marginTop = "12px";
+    go.addEventListener("click", () => {
+      const all = $("longread").querySelectorAll(".q-card");
+      const target = all[all.length - 1];
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    card.appendChild(go);
+    return card;
   }
 
   /* ---------- Карточка вопроса ---------- */
@@ -323,46 +345,28 @@
       card.appendChild(wrap);
       get = () => sel ? { value: sel, display: sel } : null;
     } else if (q.type === "order" || q.type === "translate") {
-      const row = h("div", "answer-row", `<span class="placeholder">Тапай по словам ниже — они встанут сюда 👇</span>`);
+      const row = h("div", "answer-row");
       const bank = h("div", "bank");
-      let placed = [];
       const correctJoin = q.tiles.join(" ");
       let order = shuffle(q.tiles);
-      for (let i = 0; i < 5 && order.join(" ") === correctJoin; i++) order = shuffle(q.tiles);
+      for (let i = 0; i < 6 && order.join(" ") === correctJoin; i++) order = shuffle(q.tiles);
+      const used = new Set(), placed = [];
       function paint() {
-        row.innerHTML = placed.length ? "" : `<span class="placeholder">Тапай по словам ниже — они встанут сюда 👇</span>`;
-        placed.forEach((t, i) => {
-          const b = h("button", "tile", esc(t)); b.type = "button";
-          b.addEventListener("click", () => { placed.splice(i, 1); paint(); });
-          row.appendChild(b);
-        });
-        bank.innerHTML = "";
-        order.forEach((t, i) => {
-          if (placed.includes("__used" + i)) return;
-          const b = h("button", "tile", esc(t)); b.type = "button";
-          b.addEventListener("click", () => { placed.push(t); order[i] = t; markUsed(i); paint(); });
-          bank.appendChild(b);
-        });
-      }
-      const used = new Set();
-      function markUsed(i) { used.add(i); }
-      // перерисовка с учётом занятых плиток
-      function paint2() {
         row.innerHTML = placed.length ? "" : `<span class="placeholder">Тапай по словам ниже — они встанут сюда 👇</span>`;
         placed.forEach((p, idx) => {
           const b = h("button", "tile", esc(p.t)); b.type = "button";
-          b.addEventListener("click", () => { used.delete(p.i); placed.splice(idx, 1); paint2(); });
+          b.addEventListener("click", () => { used.delete(p.i); placed.splice(idx, 1); paint(); });
           row.appendChild(b);
         });
         bank.innerHTML = "";
         order.forEach((t, i) => {
           if (used.has(i)) return;
           const b = h("button", "tile", esc(t)); b.type = "button";
-          b.addEventListener("click", () => { used.add(i); placed.push({ t, i }); paint2(); });
+          b.addEventListener("click", () => { used.add(i); placed.push({ t, i }); paint(); });
           bank.appendChild(b);
         });
       }
-      placed = []; paint2();
+      paint();
       card.appendChild(row); card.appendChild(bank);
       get = () => placed.length ? { value: placed.map(p => p.t).join(" "), display: placed.map(p => p.t).join(" ") } : null;
     } else if (q.type === "find-error") {
@@ -393,7 +397,10 @@
     checkBtn.addEventListener("click", () => {
       if (card.dataset.done) return;
       const ans = get();
-      if (!ans) { if (q.type !== "find-error") bubble(q.type === "choice" ? "Выбери вариант!" : q.type === "order" || q.type === "translate" ? "Собери предложение из слов!" : "Сначала впиши ответ!"); return; }
+      if (!ans) {
+        if (q.type !== "find-error") bubble(q.type === "choice" ? "Выбери вариант!" : (q.type === "order" || q.type === "translate") ? "Собери предложение из слов!" : "Сначала впиши ответ!");
+        return;
+      }
       const ok = checkAnswer(q, ans.value);
       card.dataset.done = "1"; card.classList.add("locked", ok ? "ok" : "bad");
       onCheck(q, ok, ans.display, card);
@@ -500,7 +507,7 @@
     save();
   }
   function appendActive(container, qid, scroll) {
-    const q = QBY[qid];
+    const q = QBY[qid]; if (!q) return;
     const card = buildQuestionCard(q, onCheck);
     container.appendChild(card);
     if (q.isDiamond) bubble(rnd(CHARACTER_MESSAGES.diamondVein));
@@ -510,18 +517,18 @@
   }
   function appendCompact(container, qid) {
     const s = sess(), a = s.answers.find(x => x.id === qid), q = QBY[qid];
-    if (!a) return;
+    if (!a || !q) return;
     container.appendChild(h("div", "card q-mini " + (a.ok ? "ok" : "bad"),
       `<span class="mark">${a.ok ? "✔" : "✘"}</span><span>${esc(q.prompt)}${a.ok ? "" : `<br><span class="muted">Правильно: <b>${esc(q.correctAnswer)}</b></span>`}</span>`));
   }
 
   /* ---------- Экраны модуля / теста / работы над ошибками ---------- */
   function updateModuleProgress() {
-    const s = sess();
+    const s = sess(); if (!s) return;
     $("module-progress").textContent = `Вопрос ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
   }
   function renderModule() {
-    const s = sess();
+    const s = sess(); if (!s) return enterHub();
     $("module-title").textContent = MOD_BY[s.moduleId].icon + " " + MOD_BY[s.moduleId].title;
     const lr = $("longread"); lr.innerHTML = "";
     for (let i = 0; i < s.si; i++) {
@@ -529,19 +536,30 @@
       if (st.r) lr.appendChild(ruleCard(RBY[st.r]));
       else appendCompact(lr, st.q);
     }
-    if (s.si < s.steps.length && s.steps[s.si].q) appendActive(lr, s.steps[s.si].q, true);
-    else { finishModule(); return; }
-    updateModuleProgress();
+    /* Ключевое: проходим ведущие карточки правил, пока не дойдём до вопроса */
+    while (s.si < s.steps.length && s.steps[s.si].r) {
+      lr.appendChild(ruleCard(RBY[s.steps[s.si].r]));
+      s.si++;
+    }
+    if (s.si < s.steps.length && s.steps[s.si].q) {
+      appendActive(lr, s.steps[s.si].q, true);
+      updateModuleProgress();
+      save();
+    } else {
+      finishModule();
+    }
   }
   function renderTest() {
-    const s = sess();
+    const s = sess(); if (!s) return enterHub();
+    if (s.si >= s.steps.length) { finishTest(); return; }
     $("test-count").textContent = `Вопрос ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
     $("test-barfill").style.width = Math.round(s.answers.length / s.queue.length * 100) + "%";
     const c = $("test-card"); c.innerHTML = "";
     appendActive(c, s.steps[s.si].q, false);
   }
   function renderFix() {
-    const s = sess();
+    const s = sess(); if (!s) return enterHub();
+    if (s.si >= s.steps.length) { finishFix(); return; }
     $("fix-count").textContent = `Ошибка ${Math.min(s.answers.length + 1, s.queue.length)} из ${s.queue.length}`;
     $("fix-barfill").style.width = Math.round(s.answers.length / s.queue.length * 100) + "%";
     const c = $("fix-card"); c.innerHTML = "";
@@ -550,12 +568,13 @@
 
   /* ---------- Завершения ---------- */
   function finishModule() {
-    const s = sess(), total = s.queue.length, pct = Math.round(s.correct / total * 100);
+    const s = sess(); if (!s) return enterHub();
+    const total = s.queue.length || 1, pct = Math.round(s.correct / total * 100);
     S.progress[s.moduleId] = { status: "done", bestScore: Math.max(pct, (S.progress[s.moduleId] || {}).bestScore || 0), masteryPct: pct, completedAt: Date.now() };
     S.session = null; save(); updateTopbar();
     const errs = s.errIds.map(id => S.errorBank.find(e => e.questionId === id)).filter(e => e && !e.resolved);
     let html = `<p class="big font-pixel">Ты освоил тему на ${pct}%!</p>
-      <div class="result-grid"><span class="stat">✔ ${s.correct}/${total}<small>правильных</small></span><span class="stat">+${s.xp}<small>XP</small></span><span class="stat">💎 ${s.dia}<small>алмазов</small></span></div>`;
+      <div class="result-grid"><span class="stat">✔ ${s.correct}/${s.queue.length}<small>правильных</small></span><span class="stat">+${s.xp}<small>XP</small></span><span class="stat">💎 ${s.dia}<small>алмазов</small></span></div>`;
     if (errs.length) {
       html += `<h3 class="font-pixel h-small">Твои ошибки:</h3>` + errs.map(e =>
         `<div class="err-item"><div class="q">${esc(e.questionText)}</div>➡️ <span class="a">${esc(e.correctAnswer)}</span></div>`).join("");
@@ -569,6 +588,7 @@
       const next = order[order.indexOf(s.moduleId) + 1];
       if (next) { const b = h("button", "btn btn-diamond", next === "test" ? "К тесту 💎" : "Следующий модуль ▶"); b.addEventListener("click", () => next === "test" ? startTest() : startModule(next)); row.appendChild(b); }
     }
+    const again = h("button", "btn", "Пройти модуль заново 🔁"); again.addEventListener("click", () => startModule(s.moduleId)); row.appendChild(again);
     const home = h("button", "btn", "В меню"); home.addEventListener("click", enterHub); row.appendChild(home);
     card.appendChild(row); $("longread").appendChild(card);
     $("module-progress").textContent = "Готово!";
@@ -576,8 +596,9 @@
     setMood("happy"); bubble(pct >= 70 ? "Отличная работа, мастер блоков!" : "Хороший старт! Ошибки — это просто опыт.");
   }
   function finishTest() {
-    const s = sess(), total = s.queue.length, pct = Math.round(s.correct / total * 100);
-    const rec = { testId: Date.now(), name: S.profile.name, sign: S.profile.sign, avatarId: S.profile.avatarId, score: s.correct, total, masteryPct: pct, diamonds: s.dia, xp: s.xp, takenAt: Date.now() };
+    const s = sess(); if (!s) return enterHub();
+    const total = s.queue.length || 1, pct = Math.round(s.correct / total * 100);
+    const rec = { testId: Date.now(), name: S.profile.name, sign: S.profile.sign, avatarId: S.profile.avatarId, score: s.correct, total: s.queue.length, masteryPct: pct, diamonds: s.dia, xp: s.xp, takenAt: Date.now() };
     S.history.unshift(rec); S.history = S.history.slice(0, 10);
     S.progress.test = { status: "done", bestScore: Math.max(pct, (S.progress.test || {}).bestScore || 0), masteryPct: pct, completedAt: Date.now() };
     if (S.progress.full && S.progress.full.status === "in_progress") S.progress.full = { status: "done", bestScore: pct, masteryPct: pct, completedAt: Date.now() };
@@ -603,7 +624,8 @@
     setMood("happy");
   }
   function finishFix() {
-    const s = sess(), left = unresolved().length;
+    const s = sess(); if (!s) return enterHub();
+    const left = unresolved().length;
     S.session = null; save(); updateTopbar();
     const c = $("fix-card"); c.innerHTML = "";
     const card = h("div", "card summary",
@@ -672,6 +694,10 @@
   $("btn-profile-back").addEventListener("click", enterHub);
 
   /* ---------- Старт ---------- */
+  if (!S.migrated1) {
+    Object.keys(S.progress).forEach(k => { const p = S.progress[k]; if (p && p.status === "done" && !p.bestScore) p.status = "in_progress"; });
+    S.migrated1 = true; save();
+  }
   renderHelper();
   if (S.profile) { enterHub(); if (sess()) bubble("С возвращением! Продолжим с места остановки?"); }
   else { showScreen("onboarding"); renderOnboarding(); }
