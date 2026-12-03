@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Present Simple — Minecraft Trainer</title>
+<meta name="description" content="Тренажёр Present Simple для детей 9–14 лет в стиле Minecraft">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header id="topbar" class="hidden">
+  <button id="tb-home" class="tb-profile" title="На главную">
+    <span id="tb-avatar" class="avatar m-idle"></span>
+    <span id="tb-name" class="tb-name"></span>
+  </button>
+  <div class="tb-stats">
+    <span class="tb-dia" title="Алмазы">💎 <b id="tb-diamonds">0</b></span>
+    <span id="tb-hearts" class="tb-hearts" title="Здоровье"></span>
+    <span class="tb-xp" title="Опыт">
+      <span class="xp-bar"><span id="tb-xpfill"></span></span>
+      <b id="tb-level">Ур. 1</b>
+    </span>
+  </div>
+</header>
+<div id="storage-warn" class="hidden">⚠️ Браузер не даёт сохранить прогресс (приватный режим?). Всё работает, но после закрытия вкладки данные пропадут.</div>
+
+<main id="app">
+
+  <!-- ОНБОРДИНГ -->
+  <section id="screen-onboarding" class="screen">
+    <div class="card ob-card">
+      <h1 class="font-pixel ob-title">Добро пожаловать в мир<br><span class="txt-grass">Present Simple!</span></h1>
+      <p class="ob-sub">Сегодня добываем не булыжник, а знания. ⛏️</p>
+      <label class="lbl" for="ob-name">Твоё имя</label>
+      <input id="ob-name" class="q-input" maxlength="20" placeholder="Например, Steve" autocomplete="off">
+      <label class="lbl" for="ob-sign">Отличительный знак или фамилия <span class="muted">(необязательно)</span></label>
+      <input id="ob-sign" class="q-input" maxlength="24" placeholder="Например, Pro_Builder" autocomplete="off">
+      <p id="ob-error" class="ob-error hidden"></p>
+      <p class="lbl">Выбери аватара</p>
+      <div id="ob-avatars" class="ob-avatars"></div>
+      <button id="ob-start" class="btn btn-grass btn-big">Начать приключение ▶</button>
+    </div>
+  </section>
+
+  <!-- ГЛАВНЫЙ ЭКРАН -->
+  <section id="screen-hub" class="screen hidden">
+    <h1 class="font-pixel hub-title">Present Simple</h1>
+    <p class="hub-sub">Выбирай модуль — и вперёд, исследователь!</p>
+    <button id="btn-resume" class="btn btn-diamond btn-big hidden"></button>
+    <div id="catalog" class="catalog"></div>
+    <div class="hub-row">
+      <div class="card hub-side">
+        <h2 class="font-pixel h-small">🏆 Топ-5 результатов</h2>
+        <div id="leaderboard"></div>
+      </div>
+      <div class="card hub-side">
+        <h2 class="font-pixel h-small">🎒 Банк ошибок</h2>
+        <p id="bank-hint" class="muted"></p>
+        <button id="btn-bank" class="btn btn-dirt">Открыть банк ошибок</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- МОДУЛЬ (ЛОНГРИД) -->
+  <section id="screen-module" class="screen hidden">
+    <div class="screen-head">
+      <button id="btn-module-back" class="btn">← В меню</button>
+      <h2 id="module-title" class="font-pixel h-small"></h2>
+      <span id="module-progress" class="progress-tag"></span>
+    </div>
+    <div id="longread"></div>
+  </section>
+
+  <!-- ТЕСТ -->
+  <section id="screen-test" class="screen hidden">
+    <div class="screen-head">
+      <button id="btn-test-back" class="btn">← В меню</button>
+      <h2 class="font-pixel h-small">💎 Финальный тест</h2>
+      <span id="test-count" class="progress-tag"></span>
+    </div>
+    <div class="test-bar"><div id="test-barfill"></div></div>
+    <div id="test-card"></div>
+  </section>
+
+  <!-- РЕЗУЛЬТАТ -->
+  <section id="screen-result" class="screen hidden">
+    <div id="result-body"></div>
+  </section>
+
+  <!-- БАНК ОШИБОК -->
+  <section id="screen-bank" class="screen hidden">
+    <div class="screen-head">
+      <button id="btn-bank-back" class="btn">← В меню</button>
+      <h2 class="font-pixel h-small">🎒 Банк ошибок</h2>
+      <select id="bank-filter" class="q-input bank-filter"></select>
+    </div>
+    <div id="bank-list"></div>
+    <button id="btn-fix-all" class="btn btn-grass btn-big">Пройти работу над ошибками 💪</button>
+  </section>
+
+  <!-- РАБОТА НАД ОШИБКАМИ -->
+  <section id="screen-errors" class="screen hidden">
+    <div class="screen-head">
+      <button id="btn-fix-back" class="btn">← В меню</button>
+      <h2 class="font-pixel h-small">💪 Работа над ошибками</h2>
+      <span id="fix-count" class="progress-tag"></span>
+    </div>
+    <div class="test-bar"><div id="fix-barfill"></div></div>
+    <div id="fix-card"></div>
+  </section>
+
+  <!-- ПРОФИЛЬ -->
+  <section id="screen-profile" class="screen hidden">
+    <div class="screen-head">
+      <button id="btn-profile-back" class="btn">← В меню</button>
+      <h2 class="font-pixel h-small">Профиль</h2>
+    </div>
+    <div id="profile-body"></div>
+  </section>
+
+  <!-- ТЕХНИЧЕСКАЯ ОШИБКА -->
+  <section id="screen-fatal" class="screen hidden">
+    <div class="card">
+      <h2 class="font-pixel h-small">😵 Крипер взорвал данные!</h2>
+      <p>Не удалось загрузить файлы правил или заданий. Проверь, что папка <code>data/</code> лежит рядом с <code>index.html</code>, и перезагрузи страницу.</p>
+      <button class="btn btn-grass" onclick="location.reload()">Перезагрузить</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- ПЕРСОНАЖ-ПОМОЩНИК -->
+<div id="helper" class="m-idle" title="Помощник">
+  <div id="helper-bubble" class="helper-bubble hidden" aria-live="polite"></div>
+  <div id="helper-sprite" class="sprite avatar m-idle"></div>
+</div>
+
+<!-- МОДАЛКА -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="modal-box" class="card modal-box"></div>
+</div>
+
+<noscript><p style="padding:20px">Для тренажёра нужен включённый JavaScript.</p></noscript>
+
+<script src="data/badwords.js"></script>
+<script src="data/messages.js"></script>
+<script src="data/rules.js"></script>
+<script src="data/questions.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
